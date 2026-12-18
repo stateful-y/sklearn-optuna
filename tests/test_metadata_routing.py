@@ -405,11 +405,13 @@ def test_metadata_routing_request_values():
             n_trials=2,
         )
 
+        # Since scikit-learn 1.10 estimators are routers themselves (they route
+        # to callbacks), so query what is consumed rather than the layout.
         routing = search.get_metadata_routing()
-        # Check that estimator routing is included
-        estimator_routing = routing._serialize()["estimator"]["router"]
-        assert "fit" in estimator_routing
-        assert "score" in estimator_routing
+        assert routing.consumes("fit", ["sample_weight"]) == {"sample_weight"}
+        estimator_routing = get_routing_for_object(search.estimator)
+        assert estimator_routing.consumes("fit", ["sample_weight"]) == {"sample_weight"}
+        assert estimator_routing.consumes("score", ["sample_weight"]) == set()
 
 
 def test_weighted_fit_unweighted_score(classification_data_with_metadata):
@@ -449,8 +451,8 @@ def test_metadata_routing_preserves_best_estimator_state(classification_data_wit
 
         # Check that best_estimator_ has metadata routing configured
         best_routing = get_routing_for_object(search.best_estimator_)
-        assert best_routing.fit.requests["sample_weight"] is True
-        assert best_routing.score.requests["sample_weight"] is True
+        assert best_routing.consumes("fit", ["sample_weight"]) == {"sample_weight"}
+        assert best_routing.consumes("score", ["sample_weight"]) == {"sample_weight"}
 
 
 def test_metadata_routing_with_study_object(classification_data_with_metadata):
